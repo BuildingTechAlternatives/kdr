@@ -1,5 +1,5 @@
 {
-  "name": "kdr",
+  "name": "@btalabs/kdr",
   "version": "0.3.0",
   "description": "Every coding agent side by side in one terminal: Claude Code, Codex, Gemini, OpenCode and more, with workspaces, splits and drag & drop",
   "keywords": ["terminal", "tui", "multiplexer", "ai", "agents", "claude-code", "codex", "gemini-cli", "opencode", "cli"],
