@@ -17,6 +17,7 @@ mod cmd;
 mod config;
 mod layout;
 mod os;
+mod session;
 mod tab;
 mod theme;
 mod ui;
@@ -49,6 +50,7 @@ fn help() -> String {
   options
     -t, --theme <name>        colour theme for this run
     -C, --cwd <dir>           folder for the agents
+    --fresh                   start empty (kdr normally reopens what you left open)
     --no-intro                skip the start animation
     -h, --help · -V, --version
 
@@ -80,11 +82,13 @@ fn main() {
     }
     let mut cwd = std::env::current_dir().map(cmd::clean).unwrap_or_else(|_| os::home());
     let mut no_intro = false;
+    let mut fresh = false;
     let mut rest = Vec::new();
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
             "--no-intro" => no_intro = true,
+            "--fresh" => fresh = true,
             "-t" | "--theme" => {
                 i += 1;
                 let name = args.get(i).cloned().unwrap_or_default();
@@ -135,6 +139,16 @@ fn main() {
     let _ = terminal.clear();
     let size = terminal.size().unwrap_or_default();
     app.fit(ratatui::layout::Rect::new(0, 1, size.width, size.height.saturating_sub(2)));
+    // reopen what was open when you last quit: workspaces, layout, conversations
+    let saved = if fresh { None } else { session::load() };
+    if let Some(saved) = saved.filter(|s| s.terminals() > 0) {
+        let n = app.restore(saved);
+        if n > 0 {
+            let ws = app.spaces.len();
+            app.say(format!("Restored {n} terminal{} in {ws} workspace{} · kdr --fresh starts empty", if n == 1 { "" } else { "s" }, if ws == 1 { "" } else { "s" }), false);
+            if !picks.is_empty() || !line.is_empty() { app.new_session(); }
+        }
+    }
     for (agent, n) in picks {
         for _ in 0..n {
             app.exec(agent.short());
@@ -145,6 +159,10 @@ fn main() {
     }
 
     let result = run(&mut terminal, &mut app, &rx, &stop);
+    // you closed kdr: remember exactly what was open (a crash never gets here)
+    if result.is_ok() {
+        session::save(&app.snapshot());
+    }
 
     let _ = write!(stdout(), "\x1b]22;default\x07");
     let _ = execute!(stdout(), DisableMouseCapture, DisableBracketedPaste);

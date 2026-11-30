@@ -27,6 +27,12 @@ pub fn sidebar_docked(app: &App) -> bool {
     app.cfg.sidebar && sidebar_fits(app)
 }
 
+/// The auto-mode bolt. A text glyph on purpose: terminals draw ⚡ as a colour emoji
+/// that ignores the theme, so it could never turn grey.
+pub const BOLT: &str = "ϟ";
+/// Auto mode on: the same yellow in every theme.
+const BOLT_ON: Color = Color::Rgb(0xfa, 0xcc, 0x15);
+
 fn st(c: Color) -> Style { Style::default().fg(c) }
 fn bold(c: Color) -> Style { Style::default().fg(c).add_modifier(Modifier::BOLD) }
 fn on(fg: Color, bg: Color) -> Style { Style::default().fg(fg).bg(bg) }
@@ -194,7 +200,9 @@ fn draw_top(buf: &mut Buffer, app: &mut App, th: &Theme, r: Rect, t: f32) {
 
     // right side: folder, branch, + terminal, help
     let mut items: Vec<(String, Style, Option<Hit>)> = Vec::new();
-    items.push((" ⚡ ".into(), if app.cfg.skip { bold(th.warning) } else { st(th.subtle) }, Some(Hit::ToggleSkip)));
+    // always there: yellow while new agents skip permission prompts, grey when they ask
+    items.push((if app.cfg.skip { format!(" {BOLT} auto ") } else { format!(" {BOLT} ask ") },
+        if app.cfg.skip { on(BOLT_ON, th.element).add_modifier(Modifier::BOLD) } else { st(th.muted) }, Some(Hit::ToggleSkip)));
     items.push((format!(" {} ", short_path(&pretty(&app.cwd), 28)), st(th.muted), Some(Hit::Folders)));
     if !app.branch.is_empty() { items.push((format!("⎇ {} ", app.branch), st(th.subtle), None)); }
     items.push((" + terminal ".into(), Style::default().fg(th.on_accent).bg(th.accent).add_modifier(Modifier::BOLD), Some(Hit::NewTerminal)));
@@ -267,10 +275,6 @@ fn draw_top(buf: &mut Buffer, app: &mut App, th: &Theme, r: Rect, t: f32) {
 // ---------- sidebar: what needs you, then workspaces and their terminals ----------
 
 fn draw_sidebar(buf: &mut Buffer, app: &mut App, th: &Theme, r: Rect, t: f32) {
-    let line = mix(th.border, th.bg, 0.2);
-    if r.right() > 0 {
-        for y in r.y..r.bottom() { buf[(r.right() - 1, y)].set_symbol("│").set_fg(line); }
-    }
     let w = r.width.saturating_sub(2);
     let mut y = r.y + 1;
     let focused = app.focused();
@@ -332,16 +336,22 @@ fn draw_sidebar(buf: &mut Buffer, app: &mut App, th: &Theme, r: Rect, t: f32) {
                 if y + 1 >= r.bottom().saturating_sub(bottom_reserve) { break; }
                 let Some(tab) = app.tab_mut(id) else { continue };
                 let status = tab.status();
-                let (mark, mcolor, _) = status_look(status, t, th, fx);
-                let (glyph, gcolor, name) = (tab.agent.glyph.clone(), tab.agent.color, tab.agent.name.clone());
+                let (mark, mcolor, words) = status_look(status, t, th, fx);
+                let (glyph, gcolor, name, skip) = (tab.agent.glyph.clone(), tab.agent.color, tab.agent.name.clone(), tab.skip && !tab.agent.is_shell());
                 let is_focus = focused == Some(id);
                 if is_focus {
                     for cx in r.x + 2..r.right().saturating_sub(1) { buf[(cx, y)].set_bg(th.element); }
                     put(buf, r.x + 2, y, "▌", on(th.accent, th.element), 1);
                 }
+                // at a glance: state, agent, and what it is doing on the right
+                let state = match status { Status::Waiting | Status::Exited => words, _ => "" };
+                let sw = width(state);
+                let right = r.right().saturating_sub(2);
                 let mut x = put(buf, r.x + 4, y, mark, st(mcolor), 2) + 1;
                 x = put(buf, x, y, &glyph, st(if th.agent_colors { gcolor } else { th.text }), 2) + 1;
-                put(buf, x, y, &name, if is_focus { bold(th.text) } else { st(th.muted) }, r.right().saturating_sub(x + 2));
+                x = put(buf, x, y, &name, if is_focus { bold(th.text) } else { st(th.muted) }, right.saturating_sub(x + sw + 3));
+                if skip { put(buf, x + 1, y, BOLT, st(BOLT_ON), 1); }
+                if sw > 0 { put(buf, right.saturating_sub(sw), y, state, st(if status == Status::Waiting { th.warning } else { th.subtle }), sw); }
                 // click focuses; drag drops it into a split, onto a terminal (swap) or another workspace
                 hit(app, r.x + 2, y, r.width.saturating_sub(3), 1, Hit::Pane(id));
                 y += 1;
@@ -417,6 +427,10 @@ fn draw_panes(buf: &mut Buffer, app: &mut App, th: &Theme, t: f32) -> Option<(u1
         x = put(buf, x, rect.y, &format!(" {index} "), Style::default().fg(if is_focus || lifted == Some(id) { th.on_accent } else { th.muted }).bg(pill_bg).add_modifier(Modifier::BOLD), 4);
         x = put(buf, x, rect.y, " ", on(th.text, th.bg), 1);
         x = put(buf, x, rect.y, &tab.agent.glyph, on(if th.agent_colors { tab.agent.color } else { th.text }, th.bg).add_modifier(Modifier::BOLD), 2);
+        if tab.skip && !tab.agent.is_shell() {
+            x = put(buf, x, rect.y, " ", on(th.text, th.bg), 1);
+            x = put(buf, x, rect.y, BOLT, on(BOLT_ON, th.bg), 1);
+        }
         let mut text = format!(" {}", tab.agent.name);
         let title = tab.title();
         if !title.is_empty() && !title.eq_ignore_ascii_case(&tab.agent.name) { text.push_str(" · "); text.push_str(&title); }
@@ -796,8 +810,8 @@ fn draw_picker(buf: &mut Buffer, app: &mut App, th: &Theme, area: Rect) {
         button(buf, app, list.x + 3, y, "+ add your own CLI…", on(th.accent, if chosen { th.element } else { th.surface }), Hit::PickAdd);
     }
     let fy = inner.bottom().saturating_sub(1);
-    let (mark, c) = if app.cfg.skip { ("●", th.warning) } else { ("○", th.subtle) };
-    let x = button(buf, app, inner.x, fy, &format!("{mark} skip permissions"), on(c, th.surface), Hit::ToggleSkip);
+    let (label, c) = if app.cfg.skip { (format!("{BOLT} auto · skips prompts"), BOLT_ON) } else { (format!("{BOLT} ask · prompts on"), th.muted) };
+    let x = button(buf, app, inner.x, fy, &label, on(c, th.surface), Hit::ToggleSkip);
     put(buf, x + 3, fy, "↑↓ 1–9 choose · ↵ open · tab folder", on(th.subtle, th.surface), inner.right().saturating_sub(x + 3));
 }
 
@@ -969,7 +983,9 @@ fn draw_help(buf: &mut Buffer, app: &mut App, th: &Theme, area: Rect) {
         ("", ""),
         ("alt+arrows  alt+[ ]", "move between terminals   ·   alt+1…9 workspaces"),
         ("alt+h  ·  ⌂ home", "the home workspace: start screen and input, always there"),
-        ("⚡ (top right)", "bypass permissions for new agents: yellow on, grey off"),
+        ("ϟ auto / ask (top)", "click: new agents skip permission prompts (yellow) or ask (grey)"),
+        ("", "a yellow ϟ in a title: that agent runs without asking"),
+        ("quit · reopen", "kdr reopens your workspaces and conversations · kdr --fresh starts empty"),
         ("ctrl+c", "stops an agent · at an empty prompt closes the terminal"),
         ("", "on the start screen leaves kdr   ·   shift+drag selects text"),
     ];

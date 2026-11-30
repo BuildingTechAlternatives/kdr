@@ -13,11 +13,11 @@ for Linux, macOS and Windows.
 The quickest way on each system:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/BTA-private/kdr/main/install.sh | sh   # Linux, macOS
+curl -fsSL https://raw.githubusercontent.com/BuildingTechAlternatives/kdr/main/install.sh | sh   # Linux, macOS
 ```
 
 ```powershell
-irm https://raw.githubusercontent.com/BTA-private/kdr/main/install.ps1 | iex          # Windows
+irm https://raw.githubusercontent.com/BuildingTechAlternatives/kdr/main/install.ps1 | iex          # Windows
 ```
 
 Then run `kdr`. Install the agents you use separately. `kdr agents` shows which ones it finds.
@@ -28,15 +28,15 @@ Then run `kdr`. Install the agents you use separately. `kdr agents` shows which 
 `~/.local/bin`:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/BTA-private/kdr/main/install.sh | sh
-curl -fsSL https://raw.githubusercontent.com/BTA-private/kdr/main/install.sh | bash
-wget -qO- https://raw.githubusercontent.com/BTA-private/kdr/main/install.sh | sh
-sh -c "$(curl -fsSL https://raw.githubusercontent.com/BTA-private/kdr/main/install.sh)"
+curl -fsSL https://raw.githubusercontent.com/BuildingTechAlternatives/kdr/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/BuildingTechAlternatives/kdr/main/install.sh | bash
+wget -qO- https://raw.githubusercontent.com/BuildingTechAlternatives/kdr/main/install.sh | sh
+sh -c "$(curl -fsSL https://raw.githubusercontent.com/BuildingTechAlternatives/kdr/main/install.sh)"
 
 # into another folder, e.g. system-wide:
-curl -fsSL https://raw.githubusercontent.com/BTA-private/kdr/main/install.sh | KDR_BIN_DIR=/usr/local/bin sudo -E sh
+curl -fsSL https://raw.githubusercontent.com/BuildingTechAlternatives/kdr/main/install.sh | KDR_BIN_DIR=/usr/local/bin sudo -E sh
 # a specific version:
-curl -fsSL https://raw.githubusercontent.com/BTA-private/kdr/main/install.sh | KDR_VERSION=0.2.0 sh
+curl -fsSL https://raw.githubusercontent.com/BuildingTechAlternatives/kdr/main/install.sh | KDR_VERSION=0.3.0 sh
 ```
 
 **npm and friends (any OS with Node 18+).** The package fetches the native binary for your
@@ -54,57 +54,57 @@ bunx kdr
 **Homebrew (macOS, Linux):**
 
 ```bash
-brew install BTA-private/tap/kdr
+brew install BuildingTechAlternatives/tap/kdr
 # or
-brew tap BTA-private/tap && brew install kdr
+brew tap BuildingTechAlternatives/tap && brew install kdr
 ```
 
 **Windows PowerShell.** Installs to `%LOCALAPPDATA%\Programs\kdr` and adds it to your PATH:
 
 ```powershell
-irm https://raw.githubusercontent.com/BTA-private/kdr/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/BuildingTechAlternatives/kdr/main/install.ps1 | iex
 # a specific version:
-$env:KDR_VERSION = '0.2.0'; irm https://raw.githubusercontent.com/BTA-private/kdr/main/install.ps1 | iex
+$env:KDR_VERSION = '0.3.0'; irm https://raw.githubusercontent.com/BuildingTechAlternatives/kdr/main/install.ps1 | iex
 ```
 
 **Plain binary download (no installer).** Pick your file from
-[Releases](https://github.com/BTA-private/kdr/releases/latest). The names are `kdr-linux-x86_64`,
+[Releases](https://github.com/BuildingTechAlternatives/kdr/releases/latest). The names are `kdr-linux-x86_64`,
 `kdr-linux-aarch64`, `kdr-darwin-arm64`, `kdr-darwin-x86_64`, `kdr-windows-x86_64.exe` and
 `kdr-windows-aarch64.exe`.
 
 ```bash
 # Linux x86_64 (use kdr-linux-aarch64 on ARM)
-curl -fL https://github.com/BTA-private/kdr/releases/latest/download/kdr-linux-x86_64 -o kdr
+curl -fL https://github.com/BuildingTechAlternatives/kdr/releases/latest/download/kdr-linux-x86_64 -o kdr
 chmod +x kdr && sudo mv kdr /usr/local/bin/
 
 # macOS Apple silicon (kdr-darwin-x86_64 on Intel)
-curl -fL https://github.com/BTA-private/kdr/releases/latest/download/kdr-darwin-arm64 -o kdr
+curl -fL https://github.com/BuildingTechAlternatives/kdr/releases/latest/download/kdr-darwin-arm64 -o kdr
 chmod +x kdr && sudo mv kdr /usr/local/bin/
 
 # the same with wget
-wget -O kdr https://github.com/BTA-private/kdr/releases/latest/download/kdr-linux-x86_64
+wget -O kdr https://github.com/BuildingTechAlternatives/kdr/releases/latest/download/kdr-linux-x86_64
 
 # check the download (optional)
-curl -fsSL https://github.com/BTA-private/kdr/releases/latest/download/SHA256SUMS | grep kdr-linux-x86_64
+curl -fsSL https://github.com/BuildingTechAlternatives/kdr/releases/latest/download/SHA256SUMS | grep kdr-linux-x86_64
 sha256sum kdr
 ```
 
 ```powershell
-Invoke-WebRequest https://github.com/BTA-private/kdr/releases/latest/download/kdr-windows-x86_64.exe -OutFile kdr.exe
+Invoke-WebRequest https://github.com/BuildingTechAlternatives/kdr/releases/latest/download/kdr-windows-x86_64.exe -OutFile kdr.exe
 ```
 
 **With the GitHub CLI:**
 
 ```bash
-gh release download --repo BTA-private/kdr --pattern 'kdr-linux-x86_64' --output kdr && chmod +x kdr
+gh release download --repo BuildingTechAlternatives/kdr --pattern 'kdr-linux-x86_64' --output kdr && chmod +x kdr
 ```
 
 **From source (needs Rust, <https://rustup.rs>):**
 
 ```bash
-cargo install --git https://github.com/BTA-private/kdr --locked
+cargo install --git https://github.com/BuildingTechAlternatives/kdr --locked
 # or
-git clone https://github.com/BTA-private/kdr && cd kdr && cargo build --release --locked
+git clone https://github.com/BuildingTechAlternatives/kdr && cd kdr && cargo build --release --locked
 ./target/release/kdr
 ```
 
@@ -116,7 +116,7 @@ git clone https://github.com/BTA-private/kdr && cd kdr && cargo build --release 
 | npm | `npm update -g kdr` | `npm uninstall -g kdr` |
 | Homebrew | `brew upgrade kdr` | `brew uninstall kdr` |
 | PowerShell | run the same command again | delete `%LOCALAPPDATA%\Programs\kdr` |
-| cargo | `cargo install --git https://github.com/BTA-private/kdr --locked --force` | `cargo uninstall kdr` |
+| cargo | `cargo install --git https://github.com/BuildingTechAlternatives/kdr --locked --force` | `cargo uninstall kdr` |
 
 Your settings are in `~/.config/kdr/` (`%APPDATA%\kdr\` on Windows). Delete that folder too for
 a clean start.

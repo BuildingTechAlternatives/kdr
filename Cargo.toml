@@ -1,11 +1,11 @@
 [package]
 name = "kdr"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 description = "kdr — every coding agent side by side in one terminal: workspaces, splits, drag & drop, themes"
 authors = ["BTA Labs"]
 license = "PolyForm-Noncommercial-1.0.0"
-repository = "https://github.com/BTA-private/kdr"
+repository = "https://github.com/BuildingTechAlternatives/kdr"
 readme = "README.md"
 keywords = ["terminal", "tui", "agents", "claude", "codex"]
 categories = ["command-line-utilities"]

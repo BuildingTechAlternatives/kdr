@@ -1,8 +1,8 @@
 # kdr installer for Windows:
-#   irm https://raw.githubusercontent.com/BTA-private/kdr/main/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/BuildingTechAlternatives/kdr/main/install.ps1 | iex
 # Installs to %LOCALAPPDATA%\Programs\kdr and adds it to your user PATH.
 $ErrorActionPreference = 'Stop'
-$repo = 'BTA-private/kdr'
+$repo = 'BuildingTechAlternatives/kdr'
 $arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'aarch64' } else { 'x86_64' }
 $asset = "kdr-windows-$arch.exe"
 $base = if ($env:KDR_VERSION) { "https://github.com/$repo/releases/download/v$($env:KDR_VERSION.TrimStart('v'))" } else { "https://github.com/$repo/releases/latest/download" }

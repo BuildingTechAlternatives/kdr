@@ -19,7 +19,7 @@ if (fs.existsSync(BIN)) {
 } else {
   install().then(run, (err) => {
     console.error(`kdr: could not download the binary: ${err.message}`)
-    console.error('Other ways to install: https://github.com/BTA-private/kdr#install')
+    console.error('Other ways to install: https://github.com/BuildingTechAlternatives/kdr#install')
     process.exit(1)
   })
 }

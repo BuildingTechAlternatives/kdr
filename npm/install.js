@@ -8,7 +8,7 @@ const https = require('https')
 const path = require('path')
 
 const { version } = require('./package.json')
-const REPO = 'BTA-private/kdr'
+const REPO = 'BuildingTechAlternatives/kdr'
 const OS = { linux: 'linux', darwin: 'darwin', win32: 'windows' }[process.platform]
 const ARCH = { x64: 'x86_64', arm64: process.platform === 'darwin' ? 'arm64' : 'aarch64' }[process.arch]
 const EXE = process.platform === 'win32' ? '.exe' : ''

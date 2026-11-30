@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.0
+
+- **Comes back as you left it.** Quit kdr (ctrl+q, `quit`, or close the window) and the next
+  start reopens every workspace, its split layout, the focused terminal, and each agent's
+  conversation. Claude Code resumes the exact session. Codex, Antigravity, OpenCode and Command
+  Code are matched from their own history. Shells reopen in the folder they were in.
+  `kdr --fresh` starts empty. A crash never overwrites what was saved.
+- **ϟ auto / ask** replaces ⚡. Terminals drew ⚡ as a colour emoji, so it could never turn grey.
+  The new text bolt is always visible: yellow `ϟ auto` when new agents skip permission prompts,
+  grey `ϟ ask` when they ask. Agents running in auto mode show a small yellow ϟ in their title
+  and in the sidebar.
+- Clearer sidebar: no divider line, and "needs you" or "exited" sits next to each terminal.
+
 ## 0.2.0
 
 The first public release of kdr: every coding agent, side by side, in one terminal.

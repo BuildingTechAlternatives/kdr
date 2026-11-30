@@ -50,7 +50,7 @@ pub const COMMANDS: &[BarCmd] = &[
     cmd("theme", &["t", "colors"], "colour theme (live preview)", Some("<theme>"), false),
     cmd("effects", &["fx", "animations"], "animations on or off", None, false),
     cmd("fade", &["dim"], "dim the terminals you are not typing in", None, false),
-    cmd("skip", &["yolo", "bypass"], "⚡ start new agents with their bypass-permissions flag", None, false),
+    cmd("skip", &["yolo", "bypass"], "ϟ auto mode: new agents skip permission prompts (on/off)", None, false),
     cmd("trust", &["autotrust"], "answer 'trust this folder?' automatically", None, false),
     cmd("add", &["custom"], "add your own CLI: add <name> <command>", Some("<name> <command>"), true),
     cmd("remove", &["rm"], "remove one of your own CLIs", Some("<cli>"), false),

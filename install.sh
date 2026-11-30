@@ -1,9 +1,9 @@
 #!/bin/sh
 # kdr installer for Linux and macOS:
-#   curl -fsSL https://raw.githubusercontent.com/BTA-private/kdr/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/BuildingTechAlternatives/kdr/main/install.sh | sh
 # Puts the release binary in ~/.local/bin (override with KDR_BIN_DIR, pin with KDR_VERSION=0.2.0).
 set -eu
-REPO="BTA-private/kdr"
+REPO="BuildingTechAlternatives/kdr"
 DEST="${KDR_BIN_DIR:-$HOME/.local/bin}"
 
 case "$(uname -s)" in

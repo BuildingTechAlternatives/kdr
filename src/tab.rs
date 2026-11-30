@@ -40,6 +40,12 @@ pub struct Tab {
     writer: Box<dyn Write + Send>,
     child: Box<dyn Child + Send + Sync>,
     pub opened: Instant,
+    /// wall clock when it started (ms), to match it with the agent's saved conversations
+    pub started: u64,
+    /// the conversation it was started with (resumed, or given up front)
+    pub session: Option<String>,
+    /// started with its bypass-permissions flag
+    pub skip: bool,
     pub last_output: Instant,
     last_input: Instant,
     pub exited: bool,
@@ -97,7 +103,7 @@ impl Tab {
             id, agent, cwd, line,
             parser: vt100::Parser::new(rows, cols, 4000),
             master: pair.master, writer, child,
-            opened: now, last_output: now, last_input: now - Duration::from_secs(5),
+            opened: now, started: crate::session::now_ms(), session: None, skip: false, last_output: now, last_input: now - Duration::from_secs(5),
             exited: false, size: (rows, cols), unseen: false,
             waiting_cache: (now - Duration::from_secs(5), false),
             auto_trust: trust,
@@ -236,6 +242,17 @@ impl Tab {
             let before: String = line.chars().take(col as usize).collect();
             line.trim_end().chars().count() <= col as usize && os::is_prompt_line(&before)
         }
+    }
+
+    /// Where the pane's shell is now (it may have `cd`'d since it started). Linux only.
+    pub fn live_cwd(&self) -> Option<PathBuf> {
+        #[cfg(target_os = "linux")]
+        {
+            let pid = self.child.process_id()?;
+            return std::fs::read_link(format!("/proc/{pid}/cwd")).ok().filter(|p| p.is_dir());
+        }
+        #[allow(unreachable_code)]
+        None
     }
 
     pub fn kill(&mut self) {

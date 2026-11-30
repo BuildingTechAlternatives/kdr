@@ -5,6 +5,7 @@ use crate::cmd::{self, Quick};
 use crate::config::{Config, CustomCli};
 use crate::history;
 use crate::layout::{self, Dir, Divider, Node, Side};
+use crate::session::{self, Saved, SavedNode, SavedSpace, SavedTab};
 use crate::tab::{encode_key, Msg, Status, Tab};
 use crate::theme::{self, Theme};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
@@ -366,10 +367,10 @@ impl App {
         self.overlay = Overlay::None;
     }
 
-    /// The ⚡ switch: on, new agents start with their bypass/skip-permissions flag.
+    /// The ϟ switch: on, new agents start with their bypass/skip-permissions flag.
     pub fn toggle_skip(&mut self, to: Option<bool>) {
         self.cfg.skip = to.unwrap_or(!self.cfg.skip);
-        self.say(if self.cfg.skip { "⚡ Bypass permissions on · new agents skip approvals" } else { "Bypass permissions off · agents ask before acting" }, false);
+        self.say(if self.cfg.skip { "ϟ Auto mode on · new agents skip permission prompts" } else { "ϟ Auto mode off · new agents ask before acting" }, false);
     }
 
     pub fn switch_ws(&mut self, i: usize) {
@@ -428,7 +429,7 @@ impl App {
             (true, Side::Right | Side::Left) => (focus_rect.height.saturating_sub(2).max(10), (focus_rect.width / 2).max(20)),
             _ => ((focus_rect.height / 2).max(8), focus_rect.width.saturating_sub(2).max(20)),
         };
-        match Tab::spawn(id, agent, dir.clone(), line, rows, cols, self.tx.clone(), self.cfg.auto_trust) {
+        match self.spawn_tab(id, agent, dir.clone(), line, rows, cols) {
             Ok(tab) => {
                 self.tabs.push(tab);
                 let body = self.body;
@@ -456,6 +457,21 @@ impl App {
             }
             Err(e) => self.say(e, true),
         }
+    }
+
+    /// Start a terminal. A new Claude Code conversation gets its id up front, so kdr
+    /// knows exactly which conversation to bring back next time.
+    fn spawn_tab(&self, id: u64, agent: Agent, dir: PathBuf, mut line: String, rows: u16, cols: u16) -> Result<Tab, String> {
+        if agent.id == "claude" && session::session_in(&line).is_none()
+            && !line.split_whitespace().any(|w| matches!(w, "-c" | "--continue" | "-p" | "--print")) {
+            line.push_str(&format!(" --session-id {}", session::new_uuid()));
+        }
+        let known = session::session_in(&line);
+        let skip = agent.skip.as_ref().is_some_and(|f| line.split_whitespace().any(|w| w == f));
+        let mut tab = Tab::spawn(id, agent, dir, line, rows, cols, self.tx.clone(), self.cfg.auto_trust)?;
+        tab.session = known;
+        tab.skip = skip;
+        Ok(tab)
     }
 
     fn open_agent(&mut self, agent: Agent, side: Option<Side>) {
@@ -516,11 +532,16 @@ impl App {
 
     fn restart(&mut self, id: u64) {
         let Some(t) = self.tab(id) else { return };
-        let (agent, dir, line) = (t.agent.clone(), t.cwd.clone(), t.line.clone());
+        let (agent, dir, mut line) = (t.agent.clone(), t.cwd.clone(), t.line.clone());
+        // the same conversation again when it was written, otherwise a fresh one
+        if let Some(sid) = t.session.clone() {
+            let on_disk = history::session_exists(&agent.id, &sid, &dir.to_string_lossy(), None) == Some(true);
+            line = if on_disk { agent.command("", t.skip, Some(&sid)) } else { line.replace(&format!(" --session-id {sid}"), "") };
+        }
         let (rows, cols) = t.size;
         let new_id = self.next_id;
         self.next_id += 1;
-        match Tab::spawn(new_id, agent, dir, line, rows, cols, self.tx.clone(), self.cfg.auto_trust) {
+        match self.spawn_tab(new_id, agent, dir, line, rows, cols) {
             Ok(tab) => {
                 if let Some(i) = self.tabs.iter().position(|t| t.id == id) { self.tabs[i] = tab; }
                 if let Some(wi) = self.ws_of(id) {
@@ -561,6 +582,111 @@ impl App {
         if let Some(w) = self.spaces.get_mut(self.active_ws) {
             w.tree = w.tree.take().map(|t| t.swap(me, other));
             w.custom = true;
+        }
+    }
+
+    // ---------- saving and restoring ----------
+
+    /// Everything open right now, with each agent's conversation, for the next start.
+    pub fn snapshot(&self) -> Saved {
+        // which conversation each agent terminal holds, read from the agents' own history
+        let mut groups: HashMap<(String, PathBuf), Vec<(u64, u64, Option<String>)>> = HashMap::new();
+        for t in &self.tabs {
+            if t.exited || t.agent.is_shell() || t.at_shell() || agents::resume_command(&t.agent.id, "x").is_none() { continue; }
+            groups.entry((t.agent.id.clone(), t.cwd.clone())).or_default().push((t.id, t.started, t.session.clone()));
+        }
+        let mut found_in: HashMap<PathBuf, Vec<history::Entry>> = HashMap::new();
+        let mut sessions: HashMap<u64, String> = HashMap::new();
+        for ((cli, dir), tabs) in groups {
+            let list = found_in.entry(dir.clone()).or_insert_with(|| history::history_list(&self.cache, &dir.to_string_lossy(), None, None));
+            let found: Vec<(String, u64, u64)> = list.iter().filter(|e| e.cli == cli)
+                .map(|e| (e.id.clone(), if e.created == 0 { e.updated } else { e.created }, e.updated)).collect();
+            sessions.extend(session::assign(&tabs, &found));
+        }
+        let saved_tab = |t: &Tab| -> SavedTab {
+            if t.agent.is_shell() || t.at_shell() {
+                // a shell (or an agent that already quit back to its shell): the folder it is in now
+                let cwd = t.live_cwd().unwrap_or_else(|| t.cwd.clone());
+                return SavedTab { agent: "shell".into(), cwd: cwd.to_string_lossy().into(), session: None, skip: false };
+            }
+            SavedTab { agent: t.agent.id.clone(), cwd: t.cwd.to_string_lossy().into(), session: sessions.get(&t.id).cloned(), skip: t.skip }
+        };
+        fn conv(n: &Node, tab: &dyn Fn(u64) -> Option<SavedTab>) -> Option<SavedNode> {
+            match n {
+                Node::Leaf(id) => tab(*id).map(|tab| SavedNode::Leaf { tab }),
+                Node::Split { dir, ratio, a, b } => match (conv(a, tab), conv(b, tab)) {
+                    (Some(a), Some(b)) => Some(SavedNode::Split { row: *dir == Dir::Row, ratio: *ratio, a: Box::new(a), b: Box::new(b) }),
+                    (Some(n), None) | (None, Some(n)) => Some(n),
+                    (None, None) => None,
+                },
+            }
+        }
+        let lookup = |id: u64| self.tab(id).filter(|t| !t.exited).map(saved_tab);
+        let spaces = self.spaces.iter().map(|w| {
+            let leaves = w.tree.as_ref().map(|t| t.leaves()).unwrap_or_default();
+            let live: Vec<u64> = leaves.iter().copied().filter(|id| lookup(*id).is_some()).collect();
+            SavedSpace {
+                name: w.name.clone(), dir: w.dir.to_string_lossy().into(),
+                tree: w.tree.as_ref().and_then(|t| conv(t, &lookup)),
+                focus: live.iter().position(|id| *id == w.focus).unwrap_or(0),
+                zoom: w.zoom, custom: w.custom,
+            }
+        }).collect();
+        Saved { version: 1, cwd: self.cwd.to_string_lossy().into(), home: self.home, active: self.active_ws, spaces }
+    }
+
+    /// Bring back what was open last time. Returns how many terminals came back.
+    pub fn restore(&mut self, saved: Saved) -> usize {
+        let (rows, cols) = (self.body.height.saturating_sub(2).max(10), self.body.width.saturating_sub(2).max(20));
+        let mut started = 0;
+        for sp in saved.spaces {
+            let mut ids = Vec::new();
+            let tree = sp.tree.and_then(|n| self.restore_node(n, rows, cols, &mut ids));
+            started += ids.len();
+            let dir = PathBuf::from(&sp.dir);
+            if tree.is_none() && !dir.is_dir() { continue; }
+            let focus = ids.get(sp.focus).or(ids.first()).copied().unwrap_or(0);
+            self.spaces.push(Workspace { name: sp.name, dir, tree, focus, zoom: sp.zoom && ids.len() > 1, custom: sp.custom });
+        }
+        // empty leftovers are not worth a tab of their own
+        self.spaces.retain(|w| w.tree.is_some());
+        self.active_ws = saved.active.min(self.spaces.len().saturating_sub(1));
+        self.home = saved.home || self.spaces.is_empty();
+        let cwd = PathBuf::from(&saved.cwd);
+        if cwd.is_dir() { self.cwd = cwd; }
+        started
+    }
+
+    fn restore_node(&mut self, n: SavedNode, rows: u16, cols: u16, ids: &mut Vec<u64>) -> Option<Node> {
+        match n {
+            SavedNode::Leaf { tab } => {
+                let agent = agents::by_id(&self.agents, &tab.agent).cloned()?;
+                if !agent.is_shell() && self.detected && !self.installed.contains(&agent.id) { return None; }
+                let dir = Some(PathBuf::from(&tab.cwd)).filter(|d| d.is_dir()).unwrap_or_else(|| self.cwd.clone());
+                let on_disk = |sid: &str| history::session_exists(&agent.id, sid, &dir.to_string_lossy(), None) != Some(false);
+                let resume = tab.session.as_deref().filter(|sid| on_disk(sid));
+                let line = agent.command("", tab.skip, resume);
+                let id = self.next_id;
+                self.next_id += 1;
+                match self.spawn_tab(id, agent, dir, line, rows, cols) {
+                    Ok(t) => {
+                        self.tabs.push(t);
+                        self.opened_at.insert(id, Instant::now());
+                        ids.push(id);
+                        Some(Node::Leaf(id))
+                    }
+                    Err(_) => None,
+                }
+            }
+            SavedNode::Split { row, ratio, a, b } => {
+                let a = self.restore_node(*a, rows, cols, ids);
+                let b = self.restore_node(*b, rows, cols, ids);
+                match (a, b) {
+                    (Some(a), Some(b)) => Some(Node::Split { dir: if row { Dir::Row } else { Dir::Col }, ratio: ratio.clamp(0.12, 0.88), a: Box::new(a), b: Box::new(b) }),
+                    (Some(n), None) | (None, Some(n)) => Some(n),
+                    (None, None) => None,
+                }
+            }
         }
     }
 
