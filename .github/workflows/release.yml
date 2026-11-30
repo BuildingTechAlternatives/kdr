@@ -1,0 +1,65 @@
+# Test every push; on a tag like v0.2.0 build native binaries and publish a GitHub release.
+name: release
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04, target: x86_64-unknown-linux-gnu, name: kdr-linux-x86_64 }
+          - { os: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu, name: kdr-linux-aarch64 }
+          - { os: macos-latest, target: aarch64-apple-darwin, name: kdr-darwin-arm64 }
+          - { os: macos-latest, target: x86_64-apple-darwin, name: kdr-darwin-x86_64 }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc, name: kdr-windows-x86_64.exe }
+          - { os: windows-11-arm, target: aarch64-pc-windows-msvc, name: kdr-windows-aarch64.exe }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - if: matrix.target != 'x86_64-apple-darwin'
+        run: cargo test --locked
+      - run: cargo build --release --locked --target ${{ matrix.target }}
+      - name: collect
+        shell: bash
+        run: |
+          src=target/${{ matrix.target }}/release/kdr
+          [ -f "$src.exe" ] && src="$src.exe"
+          mkdir -p out && cp "$src" "out/${{ matrix.name }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: out/${{ matrix.name }}
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: bin
+          merge-multiple: true
+      - name: checksums
+        run: cd bin && sha256sum kdr-* > SHA256SUMS && cat SHA256SUMS
+      - name: notes
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          awk -v v="$v" '$0 ~ "^## " v {on=1; next} /^## /{on=0} on' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "kdr $v" > notes.md
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: kdr ${{ github.ref_name }} · every coding agent, side by side
+          body_path: notes.md
+          files: bin/*

@@ -1,0 +1,17 @@
+{
+  "name": "kdr",
+  "version": "0.2.0",
+  "description": "Every coding agent side by side in one terminal: Claude Code, Codex, Gemini, OpenCode and more, with workspaces, splits and drag & drop",
+  "keywords": ["terminal", "tui", "multiplexer", "ai", "agents", "claude-code", "codex", "gemini-cli", "opencode", "cli"],
+  "homepage": "https://github.com/BTA-private/kdr#readme",
+  "bugs": "https://github.com/BTA-private/kdr/issues",
+  "repository": { "type": "git", "url": "git+https://github.com/BTA-private/kdr.git" },
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "author": "BTA Labs (https://btalabs.dev)",
+  "bin": { "kdr": "bin/kdr.js" },
+  "scripts": { "postinstall": "node install.js" },
+  "files": ["bin/kdr.js", "install.js", "README.md", "LICENSE"],
+  "engines": { "node": ">=18" },
+  "os": ["linux", "darwin", "win32"],
+  "cpu": ["x64", "arm64"]
+}

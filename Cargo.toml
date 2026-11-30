@@ -1,0 +1,36 @@
+[package]
+name = "kdr"
+version = "0.2.0"
+edition = "2021"
+description = "kdr — every coding agent side by side in one terminal: workspaces, splits, drag & drop, themes"
+authors = ["BTA Labs"]
+license = "PolyForm-Noncommercial-1.0.0"
+repository = "https://github.com/BTA-private/kdr"
+readme = "README.md"
+keywords = ["terminal", "tui", "agents", "claude", "codex"]
+categories = ["command-line-utilities"]
+exclude = ["npm/", "packaging/", ".github/", "install.sh", "install.ps1"]
+
+[[bin]]
+name = "kdr"
+path = "src/main.rs"
+
+[dependencies]
+ratatui = "0.29"
+portable-pty = "0.9"
+vt100 = "0.15"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rusqlite = { version = "0.43", features = ["bundled"] }
+
+[target.'cfg(unix)'.dependencies]
+signal-hook = "0.3"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = true
+
+[profile.dev]
+debug = 0
