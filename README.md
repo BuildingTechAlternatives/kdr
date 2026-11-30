@@ -43,12 +43,12 @@ curl -fsSL https://raw.githubusercontent.com/BuildingTechAlternatives/kdr/main/i
 machine:
 
 ```bash
-npm install -g @btalabs/kdr
-pnpm add -g @btalabs/kdr
-yarn global add @btalabs/kdr
-bun add -g @btalabs/kdr
-npx @btalabs/kdr          # run once without installing
-bunx @btalabs/kdr
+npm install -g kdr-cli
+pnpm add -g kdr-cli
+yarn global add kdr-cli
+bun add -g kdr-cli
+npx kdr-cli          # run once without installing
+bunx kdr-cli
 ```
 
 **Homebrew (macOS, Linux):**
@@ -113,7 +113,7 @@ git clone https://github.com/BuildingTechAlternatives/kdr && cd kdr && cargo bui
 | Installed with | Update | Uninstall |
 | --- | --- | --- |
 | install.sh | run the same command again | `rm ~/.local/bin/kdr` |
-| npm | `npm update -g @btalabs/kdr` | `npm uninstall -g @btalabs/kdr` |
+| npm | `npm update -g kdr-cli` | `npm uninstall -g kdr-cli` |
 | Homebrew | `brew upgrade kdr` | `brew uninstall kdr` |
 | PowerShell | run the same command again | delete `%LOCALAPPDATA%\Programs\kdr` |
 | cargo | `cargo install --git https://github.com/BuildingTechAlternatives/kdr --locked --force` | `cargo uninstall kdr` |
