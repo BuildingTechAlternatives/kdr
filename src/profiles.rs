@@ -7,7 +7,9 @@ use std::{
 fn profile_root() -> Option<PathBuf> {
     let configured = env::var_os("XDG_DATA_HOME").map(PathBuf::from).filter(|path| path.is_absolute());
     let home = || env::var_os("HOME").map(PathBuf::from).map(|path| path.join(".local/share"));
-    configured.or_else(home).map(|base| base.join("kdr/profiles"))
+    // Windows has no HOME by default: keep profiles next to the other app data
+    let local = || env::var_os("LOCALAPPDATA").map(PathBuf::from).filter(|path| path.is_absolute());
+    configured.or_else(home).or_else(local).map(|base| base.join("kdr/profiles"))
 }
 
 pub fn home_for(cli: &str, profile: Option<&str>) -> Option<PathBuf> {
